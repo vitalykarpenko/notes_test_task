@@ -87,14 +87,6 @@ func handleUpdateNote(storage *db.Storage[Note], id string, body io.ReadCloser) 
 	return note, nil
 }
 
-func returnJson(w http.ResponseWriter, rez any) {
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(rez); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-}
-
 func handleCreateNote(storage *db.Storage[Note], reqBody io.ReadCloser) (Note, error) {
 	var note Note
 	if err := json.NewDecoder(reqBody).Decode(&note); err != nil {
@@ -108,4 +100,12 @@ func handleCreateNote(storage *db.Storage[Note], reqBody io.ReadCloser) (Note, e
 	}
 
 	return note, nil
+}
+
+func returnJson(w http.ResponseWriter, rez any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(rez); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
