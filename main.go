@@ -26,7 +26,7 @@ func main() {
 
 func handler(storage *db.Storage[Note]) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.RequestURI, "notes") {
+		if strings.HasPrefix(r.RequestURI, "/notes") {
 			switch r.Method {
 			case http.MethodPost:
 				rez, err := handleCreateNote(storage, r.Body)
@@ -37,8 +37,8 @@ func handler(storage *db.Storage[Note]) http.HandlerFunc {
 				returnJson(w, rez)
 			case http.MethodGet:
 				splitted := strings.Split(r.RequestURI, "/")
-				if len(splitted) == 2 {
-					rez, err := storage.Get(splitted[1])
+				if len(splitted) == 3 {
+					rez, err := storage.Get(splitted[2])
 					if err != nil {
 						http.Error(w, err.Error(), http.StatusNotFound)
 						return
@@ -55,8 +55,8 @@ func handler(storage *db.Storage[Note]) http.HandlerFunc {
 				returnJson(w, rez)
 			case http.MethodPut:
 				splitted := strings.Split(r.RequestURI, "/")
-				if len(splitted) == 2 {
-					note, err := handleUpdateNote(storage, splitted[1], r.Body)
+				if len(splitted) == 3 {
+					note, err := handleUpdateNote(storage, splitted[2], r.Body)
 					if err != nil {
 						http.Error(w, err.Error(), http.StatusBadRequest)
 						return
@@ -65,8 +65,8 @@ func handler(storage *db.Storage[Note]) http.HandlerFunc {
 				}
 			case http.MethodDelete:
 				splitted := strings.Split(r.RequestURI, "/")
-				if len(splitted) == 2 {
-					storage.Delete(splitted[1])
+				if len(splitted) == 3 {
+					storage.Delete(splitted[2])
 					w.WriteHeader(http.StatusOK)
 					return
 				}
@@ -80,6 +80,7 @@ func handleUpdateNote(storage *db.Storage[Note], id string, body io.ReadCloser) 
 	if err := json.NewDecoder(body).Decode(&note); err != nil {
 		return note, errors.Wrap(err, "invalid json")
 	}
+	note.ID = id
 	if err := storage.Update(id, note); err != nil {
 		return note, errors.Wrap(err, "update note failed")
 	}
@@ -97,11 +98,13 @@ func returnJson(w http.ResponseWriter, rez any) {
 func handleCreateNote(storage *db.Storage[Note], reqBody io.ReadCloser) (Note, error) {
 	var note Note
 	if err := json.NewDecoder(reqBody).Decode(&note); err != nil {
-		return Note{}, errors.Wrap(err, "invalid json")
+		return note, errors.Wrap(err, "invalid json")
 	}
-
+	if len(note.ID) == 0 {
+		return note, errors.New("invalid json")
+	}
 	if err := storage.Create(note.ID, note); err != nil {
-		return Note{}, errors.Wrap(err, "create note failed")
+		return note, errors.Wrap(err, "create note failed")
 	}
 
 	return note, nil
